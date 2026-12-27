@@ -29,11 +29,28 @@ function equal(a,b) {
   const x=Buffer.from(String(a||"")), y=Buffer.from(String(b||""));
   return x.length===y.length && crypto.timingSafeEqual(x,y);
 }
+class TelegramError extends Error {
+  constructor(method,kind,status=0){super("Telegram API request failed");this.method=method;this.kind=kind;this.status=status;}
+}
 async function telegram(token,method,data) {
-  const response=await fetch("https://api.telegram.org/bot"+token+"/"+method,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(7000)});
-  const result=await response.json();
-  if(!response.ok||!result.ok) throw new Error("Telegram API request failed");
+  let response;
+  try {
+    response=await fetch("https://api.telegram.org/bot"+token+"/"+method,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(9000)});
+  } catch { throw new TelegramError(method,"network"); }
+  let result;
+  try { result=await response.json(); }
+  catch { throw new TelegramError(method,"invalid_response",response.status); }
+  if(!response.ok||!result.ok) throw new TelegramError(method,"rejected",Number.isInteger(result.error_code)?result.error_code:response.status);
   return result.result;
+}
+function activationError(error){
+  if(!(error instanceof TelegramError))return "Activation failed before contacting Telegram. Contact support.";
+  const stage=error.method==="getMe"?"Token verification":"Webhook registration";
+  if(error.kind==="network")return stage+" failed: Netlify could not reach the Telegram API or the request timed out. Try again once.";
+  if(error.method==="getMe"&&(error.status===401||error.status===404))return "Token verification failed: Telegram rejected the BotFather API token. Check the exact TELEGRAM_BOT_TOKEN production value.";
+  if(error.status===429)return stage+" temporarily rate-limited. Wait a minute and retry.";
+  if(error.kind==="invalid_response")return stage+" failed: Telegram returned an unreadable response (HTTP "+error.status+").";
+  return stage+" failed: Telegram API error "+error.status+". No private values were disclosed.";
 }
 const SETUP = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV Unleashed bot setup</title><style>body{font:18px system-ui;background:#08121e;color:white;padding:24px;max-width:560px;margin:auto}input,button{font:inherit;padding:12px;box-sizing:border-box;width:100%;margin:12px 0}button{background:#31b8f4;color:#06111c;border:0;border-radius:8px}</style><h1>Activate TV Unleashed bot</h1><p>Owner only. Enter the private webhook secret you saved in Netlify. This is not the BotFather token.</p><form method="post"><label for="secret">Webhook secret</label><input type="password" id="secret" name="secret" required autocomplete="off"><button>Activate bot</button></form><p>This configures the Telegram webhook for @SeymoreTVBot.</p></html>';
 exports.handler = async (event) => {
@@ -49,10 +66,16 @@ exports.handler = async (event) => {
   try {
     if((headers["content-type"]||"").includes("application/x-www-form-urlencoded")){
       if(!equal(new URLSearchParams(body).get("secret"),secret)) return answer(403,"Incorrect setup secret.");
-      const bot=await telegram(token,"getMe",{});
-      if(String(bot.username).toLowerCase()!=="seymoretvbot") return answer(403,"Configured bot does not match @SeymoreTVBot.");
-      await telegram(token,"setWebhook",{url:WEBHOOK,secret_token:secret,allowed_updates:["message","business_message","business_connection"]});
-      return answer(200,"Webhook activated. Test with a separate Telegram account; send 'Hi' to @TVUnleashedSupport or @SeymoreTVBot.");
+      if(!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)) return answer(400,"BotFather token format is invalid. Check TELEGRAM_BOT_TOKEN: copy the complete numeric ID, colon, and token characters only.");
+      try {
+        const bot=await telegram(token,"getMe",{});
+        if(String(bot.username).toLowerCase()!=="seymoretvbot") return answer(403,"Configured bot does not match @SeymoreTVBot.");
+        const registered=await telegram(token,"setWebhook",{url:WEBHOOK,secret_token:secret,allowed_updates:["message","business_message","business_connection"]});
+        if(registered!==true) return answer(502,"Webhook registration did not return success.");
+        return answer(200,"Webhook activated. Test with a separate Telegram account; send 'Hi' to @TVUnleashedSupport or @SeymoreTVBot.");
+      } catch(error) {
+        return answer(502,activationError(error));
+      }
     }
     if(!equal(headers["x-telegram-bot-api-secret-token"],secret)) return answer(403,"Forbidden");
     if(body.length>1000000) return answer(413,"Too large");
