@@ -3,7 +3,7 @@ const crypto = require("node:crypto");
 const WEBHOOK = "https://tvunleashed.netlify.app/.netlify/functions/telegram-support";
 const SITE = "https://tvunleashed.netlify.app/";
 const SUPPORT = "https://t.me/TVUnleashedSupport";
-const MENU = "Welcome to TV Unleashed's automated support! Reply with a number or keyword:\n\n1. Pricing\n2. New setup\n3. Renewals\n4. Compatible devices\n5. Technical support\n6. Speak with Seymore\n\nPlease never send passwords, payment information or login codes.";
+const MENU = "Welcome to TV Unleashed's automated support! Reply with a number or keyword:\n\n1. Pricing\n2. New setup\n3. Renewals\n4. Compatible devices\n5. Technical support\n6. Speak with Seymore\n7. TV Unleashed website / app link\n\nPlease never send passwords, payment information or login codes.";
 function reply(text, business) {
   const t = String(text || "").trim().toLowerCase().replace(/^\//,"").replace(/@seymoretvbot$/,"").trim();
   if (/^(1|prices?|pricing|plans?|packages?|cost|how much)(\b|$)/.test(t))
@@ -18,6 +18,7 @@ function reply(text, business) {
     return "For technical support, tell us your device model and describe the issue. Try restarting your device and checking your internet connection. A representative will assist if needed. Never send passwords or login codes.";
   if (/^(6|human|representative|speak|seymore|agent|contact|call)/.test(t))
     return "For personal assistance, contact Seymore here: "+SUPPORT+". You can also use the contact details at "+SITE+"#order.";
+  if (/^(7|app link|website|web site|link|app|download)(\b|$)/.test(t)) return "Open the TV Unleashed website and setup app here: "+SITE+" — see prices, device information and order options. For device-specific app downloads or installation, contact us: "+SUPPORT;
   if (/^(start|menu|hello|hi|hey|good morning|good afternoon|good evening)[!. ]*$/.test(t)) return MENU;
   // Leave unrecognized messages in the business inbox for a human; direct bot chats get menu.
   return business ? null : MENU;
