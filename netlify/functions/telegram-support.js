@@ -3,25 +3,87 @@ const crypto = require("node:crypto");
 const WEBHOOK = "https://tvunleashed.netlify.app/.netlify/functions/telegram-support";
 const SITE = "https://tvunleashed.netlify.app/";
 const SUPPORT = "https://t.me/TVUnleashedSupport";
-const MENU = "Welcome to TV Unleashed's automated support! Reply with a number or keyword:\n\n1. Pricing\n2. New setup\n3. Renewals\n4. Compatible devices\n5. Technical support\n6. Speak with Seymore\n7. TV Unleashed website / app link\n\nPlease never send passwords, payment information or login codes.";
-function reply(text, business) {
-  const t = String(text || "").trim().toLowerCase().replace(/^\//,"").replace(/@seymoretvbot$/,"").trim();
-  if (/^(1|prices?|pricing|plans?|packages?|cost|how much)(\b|$)/.test(t))
-    return "TV Unleashed setup & support (one compatible device):\n3 months: $75 with your device or $140 with ours.\n6 months: $125 with your device or $190 with ours.\n12 months: $200 with a device included.\nApp subscriptions are separate. Multi-device setups require a quote.\n"+SITE+"#plans";
-  if (/^(2|new|setup|activation|get started|install)/.test(t))
-    return "Choose a plan and in-store or remote setup at "+SITE+"#order. We'll confirm device compatibility and your setup time. Please do not send account passwords or payment details.";
-  if (/^(3|renew|renewal|expiration|expired)/.test(t))
-    return "For a renewal, tell us your current plan and device model (no passwords). A representative will confirm renewal options. "+SUPPORT;
-  if (/^(4|device|compatible|compatibility|firestick|roku|smart tv)/.test(t))
-    return "You need a compatible streaming device, a TV with HDMI, internet access, and your own accounts for streaming apps. Tell us your device make and model so we can confirm compatibility. "+SITE+"#devices";
-  if (/^(5|help|technical|troubleshoot|buffer|not working|problem)/.test(t))
-    return "For technical support, tell us your device model and describe the issue. Try restarting your device and checking your internet connection. A representative will assist if needed. Never send passwords or login codes.";
-  if (/^(6|human|representative|speak|seymore|agent|contact|call)/.test(t))
-    return "For personal assistance, contact Seymore here: "+SUPPORT+". You can also use the contact details at "+SITE+"#order.";
-  if (/^(7|app link|website|web site|link|app|download)(\b|$)/.test(t)) return "Open the TV Unleashed website and setup app here: "+SITE+" — see prices, device information and order options. For device-specific app downloads or installation, contact us: "+SUPPORT;
-  if (/^(start|menu|hello|hi|hey|good morning|good afternoon|good evening)[!. ]*$/.test(t)) return MENU;
-  // Leave unrecognized messages in the business inbox for a human; direct bot chats get menu.
-  return business ? null : MENU;
+const PRIVACY = "Never send passwords, login codes, card details or full payment credentials.";
+const MENU = [
+  "📺 Welcome to TV Unleashed Support!",
+  "Choose a number or describe your question in your own words:",
+  "",
+  "1. Pricing & plans",
+  "2. New setup / installation",
+  "3. Renewals",
+  "4. Compatible devices",
+  "5. Troubleshooting guide",
+  "6. Speak with support",
+  "7. Website / setup link",
+  "8. Payment & ordering",
+  "9. Buffering / freezing",
+  "10. Black screen / no signal",
+  "11. Remote control",
+  "12. Apps crashing / cache / storage",
+  "13. Login & account problems",
+  "14. Wi-Fi / internet",
+  "15. Order or payment status",
+  "16. Streaming subscriptions & channels",
+  "17. Updating your device",
+  "18. No sound",
+  "19. More than one TV",
+  "20. Business location & remote setup",
+  "",
+  PRIVACY,
+  "Type MENU at any time."
+].join("\n");
+const follow = "\n\nIf this doesn't fix it, send your device make/model, app name, exact error message (without personal information), and which steps you tried. Support can review the issue: "+SUPPORT;
+const PRICING = "TV Unleashed setup & support (one compatible device):\n• 3 months: $75 with your device or $140 with ours.\n• 6 months: $125 with your device or $190 with ours.\n• 12 months: $200, device included.\n• One device adds $65 to the 3- or 6-month plan.\nThese prices cover setup and support only. Internet and streaming app subscriptions are separate. Multi-device setups require a separate quote.\nCompare plans: "+SITE+"#plans";
+const SETUP_GUIDE = "Getting started:\n1. Choose your plan and in-store or remote setup: "+SITE+"#order.\n2. Confirm your device make/model. You'll need a TV with HDMI, power, internet access and your own streaming-service accounts.\n3. Connect the device to HDMI and power; select the matching TV input.\n4. Follow the device's on-screen setup and connect Wi-Fi.\n5. Use the device's official app store to install supported apps and sign in directly with your own accounts.\n6. Open a streaming app and play a video to test.\nIf you need a device or help choosing one, use the order form. Exact steps depend on your model. "+PRIVACY;
+const PAYMENT = "Orders & payments:\n1. Choose your support term, device option and setup method: "+SITE+"#order.\n2. Submit your request; the team confirms your total, setup time and payment instructions.\n3. Verify the recipient before sending payment. Do not pay an unknown account or share card details in Telegram.\nIn-store cash or card is available according to the website; other payment methods are confirmed by the team. I cannot verify transactions or issue payment receipts.";
+const RENEWAL = "To renew your TV Unleashed support plan, use "+SITE+"#order or contact sales@seymoregreen.com with your current plan term, device make/model and approximate expiration date. The team will confirm your renewal options and price before payment. I cannot see expiration dates, subscriptions or account balances. "+PRIVACY;
+const DEVICES = "You need a compatible streaming device, HDMI-enabled TV and internet. Bring your own compatible device or choose the device option in your order. Compatibility and app availability depend on the exact device and provider. Check the make/model in Settings > About (menu names vary). Roku, Fire TV, Google/Android TV, Apple TV and smart TVs use different app stores; not every model is supported. Confirm your exact model before ordering: "+SITE+"#devices.";
+const SUBSCRIPTIONS = "TV Unleashed provides streaming device setup and support, not a paid-TV channel bundle. Streaming services and channels depend on the official apps available for your device, location and subscriptions. You may use legitimate free or paid apps; paid app subscriptions are billed separately by their providers. We cannot promise specific channels, games or movies, or unlock paid content. Check the app's own listing and terms.";
+const TROUBLE = "Troubleshooting — choose the symptom:\n9 Buffering/freezing\n10 Black screen/no signal\n11 Remote control\n12 App crashing/cache/storage\n13 Sign-in issues\n14 Wi-Fi/internet\n17 Updates\n18 No sound\nStart by restarting the device and checking its connection and power. Try a different official streaming app to determine whether one app or the device is affected. Avoid factory resets or clearing app data until you understand the consequences. Send the symptom, device make/model and app name if unsure.";
+const BUFFER = "Buffering or freezing:\n1. Pause and restart playback; try another video or another official app.\n2. Check whether other devices on the same network are streaming or downloading heavily; pause those temporarily.\n3. Restart your streaming device. If safe to interrupt your network, restart the router and wait for it to reconnect.\n4. Move closer to the router or use Ethernet if supported. Check the app provider's recommended connection speed.\n5. Try a lower video-quality setting if available. If only one app fails, update it and check the provider's service status."+follow;
+const HDMI = "Black screen / no signal:\n1. Confirm the TV and streaming device both have power. Use the device's proper power adapter.\n2. Select the HDMI input matching the port used by the streaming device.\n3. Turn both off, reseat the HDMI connection, then restart them.\n4. Try another HDMI port or a known-good compatible cable if applicable. If the home screen appears but one app is black, restart and update that app.\nDo not open or repair electrical hardware yourself."+follow;
+const REMOTE = "Remote control not responding:\n1. Check or replace batteries and make sure they are inserted correctly.\n2. Restart the streaming device and stand close to it.\n3. Follow the on-screen pairing prompt. On compatible Fire TV remotes, holding Home for about 10 seconds can initiate pairing; check the instructions for your exact model.\n4. If supported, use the official device-maker's mobile remote app on the same Wi-Fi network.\nFire TV remote help: https://digprjsurvey.amazon.com/csad/help/node/GEARX33JWH4K6WHJ"+follow;
+const APPS = "App crashing, not loading or low storage:\n1. Close and reopen the app, then restart the device.\n2. Check for updates in the official app store.\n3. Check free storage; uninstall only unused apps you recognize.\n4. On Fire TV and some Android/Google TV devices, locate the app under Settings > Apps/Applications and select Clear cache if available. Do not select Clear data unless you understand it may erase settings or sign you out.\n5. If necessary, reinstall the app from its official store only after checking that you can sign in again.\nFire TV help: https://digprjsurvey.amazon.com/csad/help/node/GYANE8DXAEUXTTFX\nGoogle TV help: https://support.google.com/googletv/answer/12364422"+follow;
+const LOGIN = "Sign-in or password problems:\n1. Verify the official app you're using and confirm the account belongs to you.\n2. Check your internet connection and app updates.\n3. Use the app provider's official Forgot password or account recovery option. Enter passwords and verification codes only in the provider's official app or website.\n4. If you see an expired subscription or billing notice, check the provider's official account page.\nI cannot retrieve passwords, reset third-party accounts or see your subscription status. "+PRIVACY+follow;
+const WIFI = "Wi-Fi / internet problems:\n1. Open your device's network settings and check that Wi-Fi is enabled and connected to the correct network.\n2. Test the internet on another device. If none work, check with your internet provider.\n3. Restart the streaming device; if safe, restart the router and wait for it to reconnect.\n4. Move closer to the router or try Ethernet if your device supports it. Reconnect to Wi-Fi if needed, entering the password only on your device.\nGoogle TV network help: https://support.google.com/googletv/answer/10070482"+follow;
+const UPDATES = "Updating your streaming device:\n1. Connect to reliable internet and power.\n2. In Settings, look for System, Device, About or Software Update (names vary by model).\n3. Check and install available official system updates. Do not unplug the device while updating.\n4. Update each app through the device's official app store and restart if prompted.\n5. If your model no longer supports updates or the required app, ask about compatibility or replacement."+follow;
+const AUDIO = "No sound / audio problems:\n1. Check TV volume, mute and the selected speaker or soundbar output.\n2. Try another video and another app to see whether it is an individual stream.\n3. Confirm HDMI and soundbar cables are firmly connected, then restart the equipment.\n4. If offered, try a standard stereo/PCM audio setting temporarily; menu names differ by model."+follow;
+const STATUS = "I can explain the order and renewal process, but I cannot look up an individual order, confirm payment, or check an account balance or expiration date. For a status check, contact "+SUPPORT+" with your order reference (if available), approximate date and device or plan. Please do not send payment credentials, passwords or verification codes.";
+const MULTI = "Standard TV Unleashed prices cover setup/support for one compatible device. Additional TVs and devices need a custom setup quote; a single app subscription may have separate household or stream limits. Send your device count, models and whether you want in-store or remote help to sales@seymoregreen.com. "+SITE+"#devices.";
+const LOCATION = "TV Unleashed by Seymore Green offers in-store setup at 35 Poplar St, Roslindale, Boston, MA, or remote setup. Arrange a time before visiting: "+SITE+"#order. Remote support is subject to device compatibility and scheduling. Hours and appointment availability must be confirmed by the team.";
+const WEB_LINK = "Visit TV Unleashed: "+SITE+" — compare plans, learn about devices and submit a setup request. This is the website, not a device-specific streaming app download. Use the official app store for your device and only install apps from trusted providers.";
+const HUMAN = "For personal assistance, contact TV Unleashed Support: "+SUPPORT+". You can also email sales@seymoregreen.com. Include your device model, app name and issue or order reference, without passwords or payment credentials.";
+const topics = [null,PRICING,SETUP_GUIDE,RENEWAL,DEVICES,TROUBLE,HUMAN,WEB_LINK,PAYMENT,BUFFER,HDMI,REMOTE,APPS,LOGIN,WIFI,STATUS,SUBSCRIPTIONS,UPDATES,AUDIO,MULTI,LOCATION];
+function reply(input, business) {
+  const t=String(input||"").toLowerCase().trim().replace(/[’‘]/g,"'").replace(/^\//,"").replace(/@seymoretvbot\b/g,"").replace(/\s+/g," ").trim();
+  if(!t) return business?null:MENU;
+  if(/^(?:\d{1,2})[.! ]*$/.test(t)) return topics[parseInt(t,10)]||MENU;
+  if(/^(start|menu|hello|hi|hey|good morning|good afternoon|good evening)[!. ]*$/.test(t)) return MENU;
+  if(/^(thanks|thank you|thx|ok|okay|got it|great|perfect|yes|no|done|cool)[!. ]*$/.test(t)) return business?null:"You're welcome. Type MENU to see all support topics.";
+  // Specific problems before broad categories; do not confuse remote setup with a broken remote.
+  if(/\b(human|representative|speak (?:to|with)|talk (?:to|with)|live agent|customer service person|call me|seymore)\b/.test(t)) return HUMAN;
+  if(/\b(refund|chargeback|cancel(?:lation)?|dispute|charged twice|double charg|warranty|return policy|replace(?:ment)?|broken device|overheat|burning smell|smoke|sparks)\b/.test(t)) return "For returns, replacements, cancellations, billing disputes or damaged equipment, please contact the team: "+SUPPORT+". If equipment is overheating, smoking or sparking, stop using it and disconnect power only if safe. I cannot authorize refunds, replacements or cancellations.";
+  if(/\b(order status|my renewal date|renewal date|track (?:my |the )?order|tracking|did (?:you|it) receive|payment (?:status|confirmation|confirmed|received)|paid already|already paid|i paid|receipt|when (?:does|will) (?:it|my plan|my subscription) expire|expiration date|my balance|where is my order|when will my order|shipping status)\b/.test(t)) return STATUS;
+  if(/\b(more than one|multiple|extra|additional|second|two|three|four|2|3|4)\s+(?:tvs?|devices?|fire ?sticks?|connections?)\b|\bmulti.device\b/.test(t)) return MULTI;
+  if(/\b(buffer(?:ing|s)?|freez(?:e|es|ing)|stutter(?:ing)?|lag(?:ging)?|keeps stopping|slow streaming|keeps loading|spinning (?:wheel|circle)|choppy)\b/.test(t)) return BUFFER;
+  if(/\b(black screen|blank screen|no signal|no picture|no video|hdmi (?:not|issue|problem)|tv input|won't turn on|doesn't turn on)\b/.test(t)) return HDMI;
+  if(/\b(no sound|no audio|sound not|audio not|sound problem|audio problem|silent|can't hear|cannot hear|volume not)\b/.test(t)) return AUDIO;
+  if(/\b(remote control|remote (?:isn't|doesn't|won't|not|stopped|batteries|pairing|problem)|pair (?:my |the |a )?remote|remote pairing|remote won't)\b/.test(t)) return REMOTE;
+  if(/\b(wi[ -]?fi|internet|network|router|offline|no connection|connection (?:lost|issues?|problem)|connect(?:ing)? to (?:the )?internet)\b/.test(t)&&!/\b(what|need|require|setup|install|how much)\b.*\b(internet speed|internet do i need|internet required)\b/.test(t)) return WIFI;
+  if(/\b(crash(?:es|ing)?|cache|storage|app (?:won't|doesn't|not|keeps|isn't)|app.*(?:open|load|close|stop)|reinstall|force stop|app error|app not working)\b/.test(t)) return APPS;
+  if(/\b(log[ -]?in|sign[ -]?in|password|credentials|verification code|account recovery|can't log|cannot log|invalid login)\b/.test(t)) return LOGIN;
+  if(/\b(update|upgrade software|firmware|software version|out of date)\b/.test(t)) return UPDATES;
+  if(/\b(renew(?:al|ing|ed)?|expir(?:e|es|ed|ing|ation))\b/.test(t)) return RENEWAL;
+  if(/\b(pay(?:ment|ments|ing)?|cash app|venmo|zelle|paypal|credit card|debit card|checkout|order(?:ing)?)\b/.test(t)) return PAYMENT;
+  if(/\b(channel(?:s)?|subscription(?:s)?|sports|movies|live tv|netflix|hulu|disney|ppv|free (?:tv|channels?|movies)|watch(?:ing)? (?:a|the|live|sports|football|movies))\b/.test(t)&&!/\b(price|pricing|cost|how much|plan term|months?)\b/.test(t)) return SUBSCRIPTIONS;
+  if(/\b(price|prices|pricing|cost|how much|plans?|packages?|months?|yearly|annual|monthly|fee|rates?)\b/.test(t)) return PRICING;
+  if(/\b(website|web site|site link|app link|download link|send (?:me )?(?:the )?link|download|official app store)\b/.test(t)||/^(app|link|website)$/.test(t)) return WEB_LINK;
+  if(/\b(where (?:are|is) (?:you|your|the store)|location|address|roslindale|open today|store hours|business hours|appointment|in.store|remote setup|setup remotely|come in|visit)\b/.test(t)) return LOCATION;
+  if(/\b(set ?up|install(?:ation|ing)?|activat(?:e|ion)|get started|new customer|connect (?:my |the )?(?:fire|device|tv)|how (?:do|can) i start)\b/.test(t)) return SETUP_GUIDE;
+  if(/\b(device(?:s)?|compatible|compatibility|fire ?(?:tv|stick)|roku|android tv|google tv|apple tv|smart tv|tv model|tablet|iphone|ipad|android phone)\b/.test(t)&&!/\b(not working|broken|problem|issue|error)\b/.test(t)) return DEVICES;
+  if(/\b(help|support|technical|troubleshoot(?:ing)?|not working|problem|issue|error|stopped working|doesn't work|won't work)\b/.test(t)) return TROUBLE;
+  // Unknown questions get a helpful menu; do not auto-reply to casual acknowledgements in business chats.
+  return business && !/\?|^(how|what|when|where|why|can|do|is|are|will|could|would|please)\b/.test(t) ? null : "I don't have a verified answer to that exact question yet. Choose the closest topic below, or message support for help.\n\n"+MENU;
 }
 function answer(statusCode, body, contentType="text/plain; charset=utf-8") {
   return {statusCode, headers:{"Content-Type":contentType,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"},body};
