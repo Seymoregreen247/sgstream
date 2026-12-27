@@ -39,7 +39,8 @@ const SETUP = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="
 exports.handler = async (event) => {
   const token=process.env.TELEGRAM_BOT_TOKEN, secret=process.env.TELEGRAM_WEBHOOK_SECRET;
   if(event.httpMethod==="GET") {
-    if(!token||!secret||! /^[A-Za-z0-9_-]{32,128}$/.test(secret)) return answer(503,"Bot settings are not ready. Confirm both production environment variables and redeploy.");
+    if(!token||!secret) return answer(503,"Bot settings are not ready. Confirm both variables are available to Production Functions and redeploy.");
+    if(!/^[A-Za-z0-9_-]{32,128}$/.test(secret)) return answer(503,"Webhook secret format is invalid. Use 32–128 letters, numbers, hyphens or underscores and redeploy.");
     return answer(200,SETUP,"text/html; charset=utf-8");
   }
   if(event.httpMethod!=="POST") return answer(405,"Method not allowed.");
