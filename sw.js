@@ -1,4 +1,4 @@
-const CACHE_NAME = "tv-unleashed-v1";
+const CACHE_NAME = "tv-unleashed-v2-private-contact";
 const APP_SHELL = [
   "./",
   "./index.html",
