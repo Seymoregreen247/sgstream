@@ -1,7 +1,7 @@
 {
   "name": "TV Unleashed",
   "short_name": "TV Unleashed",
-  "description": "Live TV, premium channels, movies, series, sports and more with simple annual plans.",
+  "description": "Remote streaming device setup and support plans. Streaming subscriptions are separate.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
