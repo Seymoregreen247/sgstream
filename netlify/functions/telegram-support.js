@@ -38,10 +38,13 @@ async function telegram(token,method,data) {
 const SETUP = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV Unleashed bot setup</title><style>body{font:18px system-ui;background:#08121e;color:white;padding:24px;max-width:560px;margin:auto}input,button{font:inherit;padding:12px;box-sizing:border-box;width:100%;margin:12px 0}button{background:#31b8f4;color:#06111c;border:0;border-radius:8px}</style><h1>Activate TV Unleashed bot</h1><p>Owner only. Enter the private webhook secret you saved in Netlify. This is not the BotFather token.</p><form method="post"><label for="secret">Webhook secret</label><input type="password" id="secret" name="secret" required autocomplete="off"><button>Activate bot</button></form><p>This configures the Telegram webhook for @SeymoreTVBot.</p></html>';
 exports.handler = async (event) => {
   const token=process.env.TELEGRAM_BOT_TOKEN, secret=process.env.TELEGRAM_WEBHOOK_SECRET;
-  if(event.httpMethod==="GET") return answer(200,SETUP,"text/html; charset=utf-8");
+  if(event.httpMethod==="GET") {
+    if(!token||!secret||! /^[A-Za-z0-9_-]{32,128}$/.test(secret)) return answer(503,"Bot settings are not ready. Confirm both production environment variables and redeploy.");
+    return answer(200,SETUP,"text/html; charset=utf-8");
+  }
   if(event.httpMethod!=="POST") return answer(405,"Method not allowed.");
   if(!token||!secret||! /^[A-Za-z0-9_-]{32,128}$/.test(secret)) return answer(503,"Bot configuration incomplete.");
-  const headers=event.headers||{}, body=event.isBase64Encoded?Buffer.from(event.body||"","base64").toString():event.body||"";
+  const headers=Object.fromEntries(Object.entries(event.headers||{}).map(([key,value])=>[key.toLowerCase(),value])), body=event.isBase64Encoded?Buffer.from(event.body||"","base64").toString():event.body||"";
   try {
     if((headers["content-type"]||"").includes("application/x-www-form-urlencoded")){
       if(!equal(new URLSearchParams(body).get("secret"),secret)) return answer(403,"Incorrect setup secret.");
